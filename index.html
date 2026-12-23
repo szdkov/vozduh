@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Виртуальная лаборатория — Воздух и горение</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .jar-btn.active,
+    .speed-btn.active,
+    .candle-btn.active,
+    .chart-tab.active {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+    .preset-btn.active {
+      background-color: #eef2ff;
+      color: #1e3a8a;
+      border-color: #6366f1;
+    }
+    @media print {
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 3h6M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12 12c.8 1.4-1.2 2.2-.8 3.6a1.4 1.4 0 0 0 2.7-.2c.3-1.2-.8-2-1.9-3.4Z" fill="#f59e0b" stroke="none"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Виртуальная лаборатория: Воздух и горение</h1>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">7 класс</span>
+          </div>
+          <p class="text-xs text-slate-500">Интерактивный стенд для опытов со свечами, объёмом банки и составом воздуха</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 no-print">
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer select-none">
+          <input id="toggle-molecules" type="checkbox" checked class="accent-indigo-700 w-4 h-4 rounded" />
+          Молекулы газа
+        </label>
+        <button id="btn-export-csv" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+          Экспорт CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Top Grid: Controls + Virtual Bench -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Left: Controls Panel -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Параметры опыта</h2>
+          <span id="sim-status-pill" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Ожидание</span>
+        </div>
+
+        <!-- Jar Volume -->
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">Стеклянная банка (замкнутый объём)</label>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-1.5">
+            <button type="button" data-vol="0" class="jar-btn text-xs font-semibold py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">Без</button>
+            <button type="button" data-vol="0.5" class="jar-btn text-xs font-semibold py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">0,5 л</button>
+            <button type="button" data-vol="1" class="jar-btn active text-xs font-semibold py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">1,0 л</button>
+            <button type="button" data-vol="2" class="jar-btn text-xs font-semibold py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">2,0 л</button>
+            <button type="button" data-vol="3" class="jar-btn text-xs font-semibold py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">3,0 л</button>
+          </div>
+          <p class="text-[11px] text-slate-500">В режиме «Без» свеча горит в открытой комнате.</p>
+        </div>
+
+        <!-- Candle count -->
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">Количество свечей</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-candles="1" class="candle-btn active text-xs font-semibold py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">1 свеча</button>
+            <button type="button" data-candles="2" class="candle-btn text-xs font-semibold py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">2 свечи</button>
+            <button type="button" data-candles="3" class="candle-btn text-xs font-semibold py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">3 свечи</button>
+          </div>
+        </div>
+
+        <!-- Gas composition presets -->
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">Начальный состав газовой смеси</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-o2="21" data-co2="0.04" data-name="Обычный воздух" class="preset-btn active text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
+              Обычный воздух<span class="block font-normal text-slate-500">21% O₂</span>
+            </button>
+            <button type="button" data-o2="16" data-co2="4" data-name="Выдохнутый воздух" class="preset-btn text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
+              Выдохнутый воздух<span class="block font-normal text-slate-500">16% O₂, 4% CO₂</span>
+            </button>
+            <button type="button" data-o2="35" data-co2="0.04" data-name="Обогащённый воздух" class="preset-btn text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
+              Обогащённый<span class="block font-normal text-slate-500">35% O₂</span>
+            </button>
+            <button type="button" data-o2="0" data-co2="98" data-name="Среда CO₂" class="preset-btn text-[11px] font-semibold px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition">
+              Углекислый газ<span class="block font-normal text-slate-500">0% O₂, ~98% CO₂</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Oxygen Slider -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="o2-slider" class="font-semibold text-slate-700">Начальная доля кислорода (O₂)</label>
+            <span id="o2-slider-val" class="font-bold text-amber-700">21,0%</span>
+          </div>
+          <input id="o2-slider" type="range" min="0" max="50" step="1" value="21" class="w-full accent-amber-500 cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>0%</span>
+            <span>Порог горения ≈ 15%</span>
+            <span>50%</span>
+          </div>
+        </div>
+
+        <!-- Speed -->
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">Скорость времени</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-speed="1" class="speed-btn active text-xs font-semibold py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">1×</button>
+            <button type="button" data-speed="2" class="speed-btn text-xs font-semibold py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">2×</button>
+            <button type="button" data-speed="4" class="speed-btn text-xs font-semibold py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">4×</button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pt-1 mt-auto grid grid-cols-2 gap-2">
+          <button id="btn-start" type="button" class="col-span-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-sm transition">
+            Зажечь и начать опыт
+          </button>
+          <button id="btn-jar-toggle" type="button" class="py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-semibold text-xs transition">
+            Снять банку
+          </button>
+          <button id="btn-reset" type="button" class="py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
+            Сбросить
+          </button>
+        </div>
+      </section>
+
+      <!-- Right: Lab Canvas + Live Readouts -->
+      <section class="lg:col-span-8 flex flex-col gap-4">
+        <!-- Sensor HUD -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-sm">
+            <div class="text-[11px] font-medium text-slate-500">Секундомер</div>
+            <div id="hud-time" class="text-lg font-extrabold text-slate-900 tabular-nums">0,0 с</div>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 px-3.5 py-2.5 shadow-sm">
+            <div class="text-[11px] font-medium text-amber-700">Кислород (O₂)</div>
+            <div id="hud-o2" class="text-lg font-extrabold text-amber-700 tabular-nums">21,0%</div>
+          </div>
+          <div class="bg-white rounded-xl border border-emerald-200 px-3.5 py-2.5 shadow-sm">
+            <div class="text-[11px] font-medium text-emerald-700">CO₂</div>
+            <div id="hud-co2" class="text-lg font-extrabold text-emerald-700 tabular-nums">0,04%</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-sm">
+            <div class="text-[11px] font-medium text-slate-500">Азот (N₂)</div>
+            <div id="hud-n2" class="text-lg font-extrabold text-slate-700 tabular-nums">78,0%</div>
+          </div>
+          <div class="bg-white rounded-xl border border-rose-200 px-3.5 py-2.5 shadow-sm col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-medium text-rose-700">Температура</div>
+            <div id="hud-temp" class="text-lg font-extrabold text-rose-700 tabular-nums">22,0 °C</div>
+          </div>
+        </div>
+
+        <!-- Canvas Stage -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col flex-1">
+          <!-- Stage Header Bar (never overlaps on narrow screens) -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-b border-slate-200 bg-slate-50/80">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+              <span class="inline-flex items-center gap-1.5 font-medium text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>O₂</span>
+              <span class="inline-flex items-center gap-1.5 font-medium text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>N₂</span>
+              <span class="inline-flex items-center gap-1.5 font-medium text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>CO₂</span>
+              <span class="inline-flex items-center gap-1.5 font-medium text-slate-700"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>H₂O (пар)</span>
+            </div>
+            <div id="flame-banner" class="bg-slate-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-lg max-w-full">
+              Готово к запуску
+            </div>
+          </div>
+
+          <div class="relative flex-1 min-h-[300px] sm:min-h-[340px]">
+            <canvas id="labCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Grid: Charts + Experiment Log -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Live Chart -->
+      <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Графики измерений</h2>
+          <div class="inline-flex gap-1">
+            <button type="button" data-chart="dynamics" class="chart-tab active text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 transition">Динамика O₂ / CO₂</button>
+            <button type="button" data-chart="compare" class="chart-tab text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 transition">Сравнение опытов</button>
+            <button type="button" data-chart="composition" class="chart-tab text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 transition">Состав сейчас</button>
+          </div>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="dataChart"></canvas>
+        </div>
+        <p id="chart-caption" class="text-xs text-slate-500">График обновляется в реальном времени во время опыта.</p>
+      </section>
+
+      <!-- Observation Table -->
+      <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Журнал наблюдений</h2>
+          <div class="flex gap-2">
+            <button id="btn-log-now" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 transition">
+              + Записать текущее
+            </button>
+            <button id="btn-clear-log" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+              Очистить
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200 flex-1 max-h-64 overflow-y-auto">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 text-[11px] uppercase sticky top-0">
+              <tr>
+                <th class="px-2.5 py-2 border-b border-slate-200">№</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Банка</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Свечи</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Нач. O₂</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Кон. O₂</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Время</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Макс. T</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody" class="divide-y divide-slate-200">
+              <tr id="log-empty">
+                <td colspan="7" class="px-3 py-8 text-center text-slate-400 text-xs">
+                  Запустите опыт — после затухания свечи результат автоматически запишется сюда.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-500">Запоминает до 20 опытов. Можно использовать для сравнения серий и выгрузки в CSV.</p>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    /* =====================================================================
+     * ФИЗИКО-ХИМИЧЕСКАЯ МОДЕЛЬ (уровень 7 класса)
+     * - Обычный сухой воздух: 78% N2, 21% O2, ~0.96% Ar, ~0.04% CO2
+     * - Порог затухания парафиновой свечи в замкнутом сосуде: ~14.5% O2
+     * - В 1,0 л обычного воздуха 1 свеча горит ≈ 13,0 с (при скорости 1x)
+     * - Скорость расхода O2 пропорциональна числу свечей и обратно пропорциональна объёму банки
+     * ===================================================================== */
+    const O2_EXTINCTION_THRESHOLD = 14.5;
+    const BASE_O2_CONSUMPTION_RATE = 0.5; // (% O2 / сек) для 1 свечи в банке 1.0 л (при 21% -> ~13 с до 14.5%)
+    const AMBIENT_TEMP = 22.0;
+
+    const state = {
+      jarVolume: 1.0,       // 0 = без банки, 0.5, 1, 2, 3 (л)
+      jarPlaced: true,      // визуально надета ли банка сейчас
+      candles: 1,           // 1, 2, 3
+      speed: 1,             // 1, 2, 4
+      showMolecules: true,
+
+      initO2: 21.0,
+      initCO2: 0.04,
+      initN2: 78.0,
+      initAr: 0.96,
+
+      o2: 21.0,
+      co2: 0.04,
+      n2: 78.0,
+      ar: 0.96,
+      h2oLevel: 0,          // 0..1 для капель конденсата
+      temp: AMBIENT_TEMP,
+      maxTemp: AMBIENT_TEMP,
+
+      time: 0,
+      running: false,
+      lit: false,
+      extinguishedReason: '',
+
+      history: {
+        labels: [0],
+        o2: [21.0],
+        co2: [0.04]
+      },
+      logs: [],
+      chartMode: 'dynamics',
+      lastSampleTime: 0,
+      molecules: [],
+      smoke: [],
+      droplets: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $('labCanvas');
+    const ctx = canvas.getContext('2d');
+    let dataChart = null;
+    let rafId = null;
+    let lastFrameTs = null;
+
+    function fmt(n, digits = 1) {
+      return Number(n).toFixed(digits).replace('.', ',');
+    }
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function setInitialGas(o2, co2Override = null) {
+      const clampedO2 = Math.max(0, Math.min(50, Number(o2)));
+      let co2 = co2Override !== null ? Number(co2Override) : 0.04;
+      const ar = 0.96;
+      if (clampedO2 + co2 + ar > 100) co2 = Math.max(0, 100 - clampedO2 - ar);
+      const n2 = Math.max(0, 100 - clampedO2 - co2 - ar);
+
+      state.initO2 = clampedO2;
+      state.initCO2 = co2;
+      state.initN2 = n2;
+      state.initAr = ar;
+
+      if (!state.running) {
+        resetRun(false);
+      }
+      $('o2-slider').value = String(Math.round(clampedO2));
+      $('o2-slider-val').textContent = `${fmt(clampedO2, 1)}%`;
+    }
+
+    function resetRun(keepJar = true) {
+      state.running = false;
+      state.lit = false;
+      state.time = 0;
+      state.o2 = state.initO2;
+      state.co2 = state.initCO2;
+      state.n2 = state.initN2;
+      state.ar = state.initAr;
+      state.h2oLevel = 0;
+      state.temp = AMBIENT_TEMP;
+      state.maxTemp = AMBIENT_TEMP;
+      state.extinguishedReason = '';
+      state.lastSampleTime = 0;
+      state.smoke = [];
+      state.history = {
+        labels: [0],
+        o2: [Number(state.o2.toFixed(2))],
+        co2: [Number(state.co2.toFixed(2))]
+      };
+      if (!keepJar) {
+        state.jarPlaced = state.jarVolume > 0;
+      } else {
+        state.jarPlaced = state.jarVolume > 0;
+      }
+      seedMolecules();
+      seedDroplets();
+      updateUI();
+      updateChart();
+    }
+
+    /* ================= MOLECULES & VISUALS ================= */
+    function getJarGeometry(w, h) {
+      const tableY = h * 0.84;
+      const centerX = w * 0.5;
+      if (state.jarVolume === 0) {
+        return { tableY, centerX, jarW: 0, jarH: 0, jarX: 0, jarY: 0 };
+      }
+      // Scale nicely by volume: 0.5, 1, 2, 3
+      const scaleMap = {
+        0.5: { wf: 0.24, hf: 0.36 },
+        1:   { wf: 0.31, hf: 0.48 },
+        2:   { wf: 0.42, hf: 0.58 },
+        3:   { wf: 0.52, hf: 0.66 }
+      };
+      const sc = scaleMap[state.jarVolume] || scaleMap[1];
+      const jarW = Math.min(390, Math.max(150, w * sc.wf));
+      const jarH = Math.min(280, Math.max(135, h * sc.hf));
+      return {
+        tableY,
+        centerX,
+        jarW,
+        jarH,
+        jarX: centerX - jarW / 2,
+        jarY: tableY - jarH
+      };
+    }
+
+    function seedMolecules() {
+      const count = 58;
+      state.molecules = [];
+      for (let i = 0; i < count; i++) {
+        state.molecules.push({
+          rx: 0.08 + Math.random() * 0.84, // normalized inside jar or scene
+          ry: 0.1 + Math.random() * 0.82,
+          vx: (Math.random() - 0.5) * 0.22,
+          vy: (Math.random() - 0.5) * 0.22,
+          slot: i / count // used to assign color deterministically from gas %
+        });
+      }
+    }
+
+    function seedDroplets() {
+      state.droplets = [];
+      for (let i = 0; i < 42; i++) {
+        const side = i % 2 === 0 ? 0.03 + Math.random() * 0.08 : 0.89 + Math.random() * 0.08;
+        state.droplets.push({
+          rx: side,
+          ry: 0.12 + Math.random() * 0.72,
+          r: 1.5 + Math.random() * 2.5,
+          threshold: Math.random() * 0.85
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(300, Math.floor(rect.width));
+      const height = Math.max(320, Math.floor(rect.height));
+      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { width, height };
+    }
+
+    /* ================= SIMULATION STEP ================= */
+    function stepSimulation(dtReal) {
+      const dt = dtReal * state.speed;
+
+      if (state.running && state.lit) {
+        state.time += dt;
+
+        // Open air or jar lifted
+        const closed = state.jarVolume > 0 && state.jarPlaced;
+        if (!closed) {
+          // In open room, O2 & CO2 refresh quickly toward initial air (or extinguish if initial O2 <= threshold)
+          if (state.initO2 <= O2_EXTINCTION_THRESHOLD) {
+            extinguish('Недостаточно кислорода (O₂ ≤ 14,5%)');
+          } else {
+            state.o2 += (state.initO2 - state.o2) * Math.min(1, dt * 1.5);
+            state.co2 += (state.initCO2 - state.co2) * Math.min(1, dt * 1.5);
+            const targetTemp = AMBIENT_TEMP + 4 * state.candles;
+            state.temp += (targetTemp - state.temp) * Math.min(1, dt * 0.35);
+            if (state.temp > state.maxTemp) state.maxTemp = state.temp;
+          }
+        } else {
+          // Closed jar combustion
+          // Slightly faster when O2 is enriched
+          const oxygenFactor = Math.max(0.4, state.o2 / 21);
+          const rate = (BASE_O2_CONSUMPTION_RATE * state.candles * oxygenFactor) / state.jarVolume;
+          const dO2 = Math.min(state.o2, rate * dt);
+
+          state.o2 = Math.max(0, state.o2 - dO2);
+          state.co2 = Math.min(100 - state.n2 - state.ar, state.co2 + dO2 * 0.92);
+          state.h2oLevel = Math.min(1, state.h2oLevel + dO2 * 0.14);
+
+          const heatTarget = AMBIENT_TEMP + 12 + state.candles * 6 / Math.sqrt(state.jarVolume);
+          state.temp += (heatTarget - state.temp) * Math.min(1, dt * 0.28);
+          if (state.temp > state.maxTemp) state.maxTemp = state.temp;
+
+          if (state.o2 <= O2_EXTINCTION_THRESHOLD) {
+            extinguish('Концентрация O₂ упала до порога затухания (~14,5%)');
+          }
+        }
+
+        // Record history points for live graph
+        if (state.time - state.lastSampleTime >= 0.4) {
+          state.lastSampleTime = state.time;
+          state.history.labels.push(Number(state.time.toFixed(1)));
+          state.history.o2.push(Number(state.o2.toFixed(2)));
+          state.history.co2.push(Number(state.co2.toFixed(2)));
+          if (state.history.labels.length > 140) {
+            state.history.labels.shift();
+            state.history.o2.shift();
+            state.history.co2.shift();
+          }
+          if (state.chartMode === 'dynamics' || state.chartMode === 'composition') {
+            updateChart(true);
+          }
+        }
+      } else if (!state.lit) {
+        // Cool down gently after flame goes out
+        if (state.temp > AMBIENT_TEMP) {
+          state.temp = Math.max(AMBIENT_TEMP, state.temp - dtReal * 1.4);
+        }
+      }
+
+      // Move gas molecules
+      const speedFactor = 0.7 + (state.temp - AMBIENT_TEMP) * 0.04;
+      for (const m of state.molecules) {
+        m.rx += m.vx * dtReal * speedFactor;
+        m.ry += m.vy * dtReal * speedFactor;
+        if (m.rx < 0.06 || m.rx > 0.94) m.vx *= -1;
+        if (m.ry < 0.09 || m.ry > 0.91) m.vy *= -1;
+        m.rx = Math.max(0.06, Math.min(0.94, m.rx));
+        m.ry = Math.max(0.09, Math.min(0.91, m.ry));
+      }
+
+      // Update smoke particles
+      for (let i = state.smoke.length - 1; i >= 0; i--) {
+        const s = state.smoke[i];
+        s.x += s.vx * dtReal;
+        s.y += s.vy * dtReal;
+        s.r += dtReal * 9;
+        s.alpha -= dtReal * 0.42;
+        if (s.alpha <= 0) state.smoke.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function extinguish(reason) {
+      if (!state.lit) return;
+      state.lit = false;
+      state.running = false;
+      state.extinguishedReason = reason;
+
+      // Spawn smoke wisps above candles
+      const { width, height } = resizeCanvas();
+      const geom = getJarGeometry(width, height);
+      const positions = getCandlePositions(geom.centerX, state.candles);
+      positions.forEach(cx => {
+        for (let i = 0; i < 6; i++) {
+          state.smoke.push({
+            x: cx + (Math.random() - 0.5) * 6,
+            y: geom.tableY - 70 - i * 4,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -22 - Math.random() * 18,
+            r: 4 + Math.random() * 4,
+            alpha: 0.55
+          });
+        }
+      });
+
+      // Push final point
+      state.history.labels.push(Number(state.time.toFixed(1)));
+      state.history.o2.push(Number(state.o2.toFixed(2)));
+      state.history.co2.push(Number(state.co2.toFixed(2)));
+
+      addLogEntry();
+      updateUI();
+      updateChart();
+      showToast(`Пламя погасло на ${fmt(state.time, 1)} с. Результат записан в журнал.`);
+    }
+
+    function addLogEntry() {
+      const entry = {
+        id: state.logs.length + 1,
+        volLabel: state.jarVolume === 0 || !state.jarPlaced ? 'Без банки' : `${fmt(state.jarVolume, 1)} л`,
+        candles: state.candles,
+        initO2: Number(state.initO2.toFixed(1)),
+        endO2: Number(state.o2.toFixed(1)),
+        time: Number(state.time.toFixed(1)),
+        maxTemp: Number(state.maxTemp.toFixed(1))
+      };
+      state.logs.unshift(entry);
+      if (state.logs.length > 20) state.logs.pop();
+      renderLogTable();
+      if (state.chartMode === 'compare') updateChart();
+    }
+
+    function getCandlePositions(centerX, count) {
+      if (count === 1) return [centerX];
+      if (count === 2) return [centerX - 24, centerX + 24];
+      return [centerX - 42, centerX, centerX + 42];
+    }
+
+    /* ================= DRAW LAB SCENE ================= */
+    function drawScene(ts) {
+      const { width: w, height: h } = resizeCanvas();
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle lab background gradient
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#f8fafc');
+      bg.addColorStop(0.84, '#eef2f6');
+      bg.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < w; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h * 0.84); ctx.stroke();
+      }
+      for (let gy = 40; gy < h * 0.84; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      const geom = getJarGeometry(w, h);
+
+      // Lab bench surface
+      const benchGrad = ctx.createLinearGradient(0, geom.tableY, 0, h);
+      benchGrad.addColorStop(0, '#cbd5e1');
+      benchGrad.addColorStop(0.15, '#94a3b8');
+      benchGrad.addColorStop(1, '#64748b');
+      ctx.fillStyle = benchGrad;
+      ctx.fillRect(0, geom.tableY, w, h - geom.tableY);
+
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, geom.tableY);
+      ctx.lineTo(w, geom.tableY);
+      ctx.stroke();
+
+      // Gas molecules (inside jar if placed, else wide background area)
+      if (state.showMolecules) {
+        const area = (state.jarVolume > 0 && state.jarPlaced)
+          ? { x: geom.jarX, y: geom.jarY, w: geom.jarW, h: geom.jarH }
+          : { x: w * 0.12, y: h * 0.12, w: w * 0.76, h: geom.tableY - h * 0.16 };
+
+        const o2Frac = state.o2 / 100;
+        const co2Frac = state.co2 / 100;
+        const h2oFrac = state.h2oLevel * 0.08;
+
+        for (const m of state.molecules) {
+          const mx = area.x + m.rx * area.w;
+          const my = area.y + m.ry * area.h;
+          let color = 'rgba(100, 116, 139, 0.45)'; // N2
+          if (m.slot < o2Frac) color = 'rgba(245, 158, 11, 0.78)'; // O2
+          else if (m.slot < o2Frac + co2Frac) color = 'rgba(16, 185, 129, 0.75)'; // CO2
+          else if (m.slot < o2Frac + co2Frac + h2oFrac) color = 'rgba(56, 189, 248, 0.72)'; // H2O
+
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(mx, my, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Candles
+      const positions = getCandlePositions(geom.centerX, state.candles);
+      const flameIntensity = state.lit
+        ? Math.max(0.28, Math.min(1.45, (state.o2 - O2_EXTINCTION_THRESHOLD + 2) / 8.5))
+        : 0;
+
+      positions.forEach((cx, idx) => {
+        const candleW = 20;
+        const candleH = 56;
+        const baseX = cx - candleW / 2;
+        const baseY = geom.tableY - candleH;
+
+        // Metal holder dish
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(cx - 14, geom.tableY - 5, 28, 5);
+
+        // Wax body
+        const waxGrad = ctx.createLinearGradient(baseX, baseY, baseX + candleW, baseY);
+        waxGrad.addColorStop(0, '#f1f5f9');
+        waxGrad.addColorStop(0.5, '#ffffff');
+        waxGrad.addColorStop(1, '#e2e8f0');
+        ctx.fillStyle = waxGrad;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(baseX, baseY, candleW, candleH - 4, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Wick
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, baseY);
+        ctx.lineTo(cx, baseY - 10);
+        ctx.stroke();
+
+        // Flame
+        if (state.lit) {
+          const sway = Math.sin(ts * 0.011 + idx * 1.7) * 2.2;
+          const pulse = 1 + Math.sin(ts * 0.017 + idx * 2.3) * 0.08;
+          const fH = 26 * flameIntensity * pulse;
+          const fW = 9.5 * Math.sqrt(flameIntensity);
+
+          // Glow halo
+          const glow = ctx.createRadialGradient(cx + sway * 0.4, baseY - 12 - fH * 0.35, 2, cx, baseY - 12 - fH * 0.35, fH * 1.9);
+          glow.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+          glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, baseY - 12 - fH * 0.35, fH * 1.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Outer flame
+          ctx.fillStyle = flameIntensity > 1.05 ? '#f97316' : '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY - 8);
+          ctx.quadraticCurveTo(cx - fW, baseY - 14 - fH * 0.35, cx + sway, baseY - 8 - fH);
+          ctx.quadraticCurveTo(cx + fW, baseY - 14 - fH * 0.35, cx, baseY - 8);
+          ctx.fill();
+
+          // Inner bright core
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY - 9);
+          ctx.quadraticCurveTo(cx - fW * 0.48, baseY - 12 - fH * 0.2, cx + sway * 0.4, baseY - 10 - fH * 0.55);
+          ctx.quadraticCurveTo(cx + fW * 0.48, baseY - 12 - fH * 0.2, cx, baseY - 9);
+          ctx.fill();
+        }
+      });
+
+      // Smoke particles
+      for (const s of state.smoke) {
+        ctx.fillStyle = `rgba(100, 116, 139, ${Math.max(0, s.alpha)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glass Jar overlay
+      if (state.jarVolume > 0 && state.jarPlaced) {
+        const { jarX, jarY, jarW, jarH } = geom;
+
+        // Subtle glass tint
+        const gFill = ctx.createLinearGradient(jarX, jarY, jarX + jarW, jarY);
+        gFill.addColorStop(0, 'rgba(224, 242, 254, 0.26)');
+        gFill.addColorStop(0.2, 'rgba(255, 255, 255, 0.08)');
+        gFill.addColorStop(0.85, 'rgba(255, 255, 255, 0.05)');
+        gFill.addColorStop(1, 'rgba(186, 230, 253, 0.26)');
+
+        ctx.fillStyle = gFill;
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(jarX, geom.tableY);
+        ctx.lineTo(jarX, jarY + 26);
+        ctx.quadraticCurveTo(jarX, jarY, jarX + 26, jarY);
+        ctx.lineTo(jarX + jarW - 26, jarY);
+        ctx.quadraticCurveTo(jarX + jarW, jarY, jarX + jarW, jarY + 26);
+        ctx.lineTo(jarX + jarW, geom.tableY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Condensation droplets
+        if (state.h2oLevel > 0.05) {
+          for (const d of state.droplets) {
+            if (state.h2oLevel > d.threshold) {
+              ctx.fillStyle = `rgba(125, 211, 252, ${Math.min(0.65, (state.h2oLevel - d.threshold) * 1.4)})`;
+              ctx.beginPath();
+              ctx.arc(jarX + d.rx * jarW, jarY + d.ry * jarH, d.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Glass highlight reflection
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(jarX + 12, jarY + 34);
+        ctx.lineTo(jarX + 12, geom.tableY - 24);
+        ctx.stroke();
+
+        // Volume label on jar
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Банка ${fmt(state.jarVolume, 1)} л`, geom.centerX, jarY - 10);
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Открытый воздух (без банки)', geom.centerX, geom.tableY - 115);
+      }
+    }
+
+    function loop(ts) {
+      if (lastFrameTs === null) lastFrameTs = ts;
+      const dtReal = Math.min(0.1, (ts - lastFrameTs) / 1000);
+      lastFrameTs = ts;
+
+      stepSimulation(dtReal);
+      drawScene(ts);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    /* ================= CHARTS ================= */
+    function updateChart(lightUpdate = false) {
+      const chartCanvas = $('dataChart');
+      if (!chartCanvas) return;
+
+      if (lightUpdate && dataChart && state.chartMode === 'dynamics') {
+        dataChart.data.labels = state.history.labels;
+        dataChart.data.datasets[0].data = state.history.o2;
+        dataChart.data.datasets[1].data = state.history.co2;
+        dataChart.update('none');
+        return;
+      }
+
+      if (lightUpdate && dataChart && state.chartMode === 'composition') {
+        dataChart.data.datasets[0].data = [
+          Number(state.n2.toFixed(1)),
+          Number(state.o2.toFixed(1)),
+          Number(state.co2.toFixed(1)),
+          Number(state.ar.toFixed(1))
+        ];
+        dataChart.update('none');
+        return;
+      }
+
+      if (dataChart) {
+        dataChart.destroy();
+        dataChart = null;
+      }
+
+      if (state.chartMode === 'dynamics') {
+        $('chart-caption').textContent = 'Изменение доли кислорода (O₂) и углекислого газа (CO₂) во время опыта.';
+        dataChart = new Chart(chartCanvas, {
+          type: 'line',
+          data: {
+            labels: state.history.labels,
+            datasets: [
+              {
+                label: 'Кислород (O₂), %',
+                data: state.history.o2,
+                borderColor: '#f59e0b',
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 0
+              },
+              {
+                label: 'CO₂, %',
+                data: state.history.co2,
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                borderWidth: 2.5,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            scales: {
+              x: { title: { display: true, text: 'Время, с', font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, max: Math.max(40, Math.ceil(Math.max(state.initO2, state.initCO2) / 10) * 10 + 5), title: { display: true, text: 'Доля газа, %', font: { size: 11 } }, grid: { color: '#e2e8f0' } }
+            },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+          }
+        });
+      } else if (state.chartMode === 'compare') {
+        $('chart-caption').textContent = 'Сравнение времени горения свечи по всем записанным опытам из журнала.';
+        const sorted = [...state.logs].reverse();
+        const labels = sorted.length ? sorted.map(r => `№${r.id} (${r.volLabel}, ${r.initO2}%)`) : ['Нет данных'];
+        const vals = sorted.length ? sorted.map(r => r.time) : [0];
+        dataChart = new Chart(chartCanvas, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Время горения, с',
+              data: vals,
+              backgroundColor: '#1e3a8a',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: 'Время, с', font: { size: 11 } }, grid: { color: '#e2e8f0' } },
+              x: { grid: { display: false } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      } else {
+        $('chart-caption').textContent = 'Текущий состав газовой смеси в зоне горения.';
+        dataChart = new Chart(chartCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['Азот (N₂)', 'Кислород (O₂)', 'CO₂', 'Аргон и др.'],
+            datasets: [{
+              data: [
+                Number(state.n2.toFixed(1)),
+                Number(state.o2.toFixed(1)),
+                Number(state.co2.toFixed(1)),
+                Number(state.ar.toFixed(1))
+              ],
+              backgroundColor: ['#64748b', '#f59e0b', '#10b981', '#38bdf8'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+          }
+        });
+      }
+    }
+
+    /* ================= UI SYNC ================= */
+    function updateHUD() {
+      $('hud-time').textContent = `${fmt(state.time, 1)} с`;
+      $('hud-o2').textContent = `${fmt(state.o2, 1)}%`;
+      $('hud-co2').textContent = `${fmt(state.co2, 2)}%`;
+      $('hud-n2').textContent = `${fmt(state.n2, 1)}%`;
+      $('hud-temp').textContent = `${fmt(state.temp, 1)} °C`;
+    }
+
+    function updateUI() {
+      const statusPill = $('sim-status-pill');
+      const startBtn = $('btn-start');
+      const jarBtn = $('btn-jar-toggle');
+      const banner = $('flame-banner');
+
+      jarBtn.disabled = state.jarVolume === 0;
+      jarBtn.classList.toggle('opacity-50', state.jarVolume === 0);
+      jarBtn.textContent = state.jarPlaced ? 'Снять банку' : 'Накрыть банкой';
+
+      if (state.running && state.lit) {
+        statusPill.textContent = 'Идёт опыт';
+        statusPill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900';
+        startBtn.textContent = 'Пауза';
+        startBtn.className = 'col-span-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow-sm transition';
+        banner.textContent = state.o2 < 17 ? 'Пламя тускнеет…' : 'Свеча горит';
+      } else if (!state.running && state.lit) {
+        statusPill.textContent = 'Пауза';
+        statusPill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900';
+        startBtn.textContent = 'Продолжить';
+        startBtn.className = 'col-span-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-sm transition';
+        banner.textContent = 'Пауза';
+      } else if (state.extinguishedReason) {
+        statusPill.textContent = 'Погасло';
+        statusPill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
+        startBtn.textContent = 'Повторить опыт';
+        startBtn.className = 'col-span-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-sm transition';
+        banner.textContent = state.extinguishedReason;
+      } else {
+        statusPill.textContent = 'Ожидание';
+        statusPill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        startBtn.textContent = 'Зажечь и начать опыт';
+        startBtn.className = 'col-span-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-sm transition';
+        banner.textContent = 'Готово к запуску';
+      }
+
+      updateHUD();
+    }
+
+    function renderLogTable() {
+      const tbody = $('log-tbody');
+      if (!state.logs.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-3 py-8 text-center text-slate-400 text-xs">Запустите опыт — после затухания свечи результат автоматически запишется сюда.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.logs.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-2.5 py-2 font-semibold text-slate-900">${r.id}</td>
+          <td class="px-2.5 py-2">${r.volLabel}</td>
+          <td class="px-2.5 py-2">${r.candles}</td>
+          <td class="px-2.5 py-2 text-amber-700 font-medium">${fmt(r.initO2, 1)}%</td>
+          <td class="px-2.5 py-2 text-slate-700">${fmt(r.endO2, 1)}%</td>
+          <td class="px-2.5 py-2 font-bold text-indigo-900">${fmt(r.time, 1)} с</td>
+          <td class="px-2.5 py-2 text-rose-700">${fmt(r.maxTemp, 1)} °C</td>
+        </tr>`).join('');
+    }
+
+    /* ================= EVENT LISTENERS ================= */
+    document.querySelectorAll('.jar-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.jar-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.jarVolume = parseFloat(btn.dataset.vol);
+        resetRun();
+      });
+    });
+
+    document.querySelectorAll('.candle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.candle-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.candles = parseInt(btn.dataset.candles, 10);
+        resetRun();
+      });
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const o2 = parseFloat(btn.dataset.o2);
+        const co2 = parseFloat(btn.dataset.co2);
+        setInitialGas(o2, co2);
+      });
+    });
+
+    $('o2-slider').addEventListener('input', (e) => {
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      setInitialGas(parseFloat(e.target.value), 0.04);
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.speed = parseInt(btn.dataset.speed, 10);
+      });
+    });
+
+    $('toggle-molecules').addEventListener('change', (e) => {
+      state.showMolecules = e.target.checked;
+    });
+
+    $('btn-start').addEventListener('click', () => {
+      if (state.running && state.lit) {
+        state.running = false;
+      } else if (!state.running && state.lit) {
+        state.running = true;
+      } else {
+        if (state.extinguishedReason) {
+          resetRun();
+        }
+        state.lit = true;
+        state.running = true;
+        state.extinguishedReason = '';
+        if (state.initO2 <= O2_EXTINCTION_THRESHOLD) {
+          extinguish('Слишком мало кислорода (O₂ ≤ 14,5%)');
+          return;
+        }
+      }
+      updateUI();
+    });
+
+    $('btn-jar-toggle').addEventListener('click', () => {
+      if (state.jarVolume === 0) return;
+      state.jarPlaced = !state.jarPlaced;
+      updateUI();
+      showToast(state.jarPlaced ? 'Банка накрыта.' : 'Банка снята — доступ воздуха открыт.');
+    });
+
+    $('btn-reset').addEventListener('click', () => {
+      resetRun();
+      showToast('Стенд сброшен.');
+    });
+
+    $('btn-log-now').addEventListener('click', () => {
+      addLogEntry();
+      showToast('Текущие показания записаны в журнал.');
+    });
+
+    $('btn-clear-log').addEventListener('click', () => {
+      state.logs = [];
+      renderLogTable();
+      if (state.chartMode === 'compare') updateChart();
+      showToast('Журнал очищен.');
+    });
+
+    $('btn-export-csv').addEventListener('click', () => {
+      if (!state.logs.length) {
+        showToast('Журнал пуст — сначала проведите опыт.');
+        return;
+      }
+      const header = ['№', 'Банка', 'Свечи', 'Нач. O2 (%)', 'Кон. O2 (%)', 'Время (с)', 'Макс. T (C)'];
+      const rows = [...state.logs].reverse().map(r => [r.id, r.volLabel, r.candles, r.initO2, r.endO2, r.time, r.maxTemp]);
+      const csv = [header, ...rows].map(row => row.join(';')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lab_air_combustion.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV-файл журнала сохранён.');
+    });
+
+    document.querySelectorAll('.chart-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.chart-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.chartMode = tab.dataset.chart;
+        updateChart();
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      seedMolecules();
+      seedDroplets();
+      updateUI();
+      updateChart();
+      rafId = requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
